@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>XO Infinity</title>
+    <style>
+        body {
+            margin: 0;
+            font-family: 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #1e1e2f, #2e2e3e);
+            color: white;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .menu,
+        .difficulty {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+            animation: fadeIn 0.5s;
+        }
+
+        .game {
+            display: flex;
+            flex-direction: column;
+            width: 100vw;
+            height: 100vh;
+            align-items: center;
+        }
+
+        h1,
+        h2 {
+            margin: 0;
+            font-weight: 400;
+            text-align: center;
+        }
+
+        .btn {
+            padding: 14px 30px;
+            font-size: 18px;
+            border: none;
+            border-radius: 8px;
+            background: #444;
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .btn:hover {
+            background: #ff9800;
+            transform: scale(1.05);
+            box-shadow: 0 0 10px #ff9800;
+        }
+
+        .game-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            padding: 10px 25px;
+            box-sizing: border-box;
+            background: #1a1a1a;
+            flex-shrink: 0;
+        }
+
+        #score {
+            font-size: 24px;
+            font-weight: bold;
+        }
+
+        #board {
+            display: grid;
+            gap: 2px;
+            background: #1a1a1a;
+            width: 100%;
+            flex-grow: 1;
+            overflow: auto;
+        }
+
+        .cell {
+            background: #2e2e3e;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 2vw;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+            user-select: none;
+            aspect-ratio: 1/1;
+        }
+
+        .cell:hover {
+            background: #4444aa;
+        }
+
+        .cell span {
+            display: inline-block;
+            animation: fadeIn 0.3s ease forwards;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+
+            to {
+                opacity: 1;
+            }
+        }
+
+        .exit-btn {
+            padding: 8px 20px;
+            font-size: 16px;
+            border-radius: 6px;
+            background: #aa4444;
+        }
+
+        .exit-btn:hover {
+            background: #ff4444;
+            transform: scale(1.05);
+        }
+    </style>
+</head>
+
+<body>
+    <div class="menu" id="menu">
+        <h1>XO Infinity</h1>
+        <button class="btn" onclick="chooseMode('human')">Chơi với người</button>
+        <button class="btn" onclick="showDifficulty()">Chơi với máy</button>
+    </div>
+    <div class="difficulty" id="difficulty" style="display:none;">
+        <h2>Chọn độ khó</h2>
+        <button class="btn" onclick="chooseMode('ai-easy')">Dễ</button>
+        <button class="btn" onclick="chooseMode('ai-medium')">Trung bình</button>
+        <button class="btn" onclick="chooseMode('ai-hard')">Khó</button>
+    </div>
+    <div class="game" id="game" style="display:none;">
+        <div class="game-header">
+            <div id="score">X: 0 | O: 0</div>
+            <button class="btn exit-btn" onclick="exitGame()">Thoát</button>
+        </div>
+        <div id="board"></div>
+    </div>
+
+    <script>
+        let boardData = [], boardSize = 25, currentPlayer = 'X', mode = '', difficulty = '', score = { X: 0, O: 0 };
+        const board = document.getElementById('board');
+        const scoreDisplay = document.getElementById('score');
+        const menu = document.getElementById('menu');
+        const difficultyMenu = document.getElementById('difficulty');
+        const gameScreen = document.getElementById('game');
+
+        function showDifficulty() { menu.style.display = 'none'; difficultyMenu.style.display = 'flex'; }
+        function chooseMode(selectedMode) {
+            mode = selectedMode.includes('ai') ? 'ai' : 'human';
+            difficulty = selectedMode.replace('ai-', '');
+            menu.style.display = 'none';
+            difficultyMenu.style.display = 'none';
+            gameScreen.style.display = 'flex';
+            startGame();
+        }
+        function exitGame() {
+            gameScreen.style.display = 'none';
+            menu.style.display = 'flex';
+            boardData = [];
+            score = { X: 0, O: 0 };
+            currentPlayer = 'X';
+        }
+        function startGame() {
+            boardSize = 25;
+            boardData = Array(boardSize).fill().map(() => Array(boardSize).fill(''));
+            renderBoard();
+            updateScore();
+        }
+        function renderBoard() {
+            board.innerHTML = '';
+            board.style.gridTemplateColumns = `repeat(${boardSize},1fr)`;
+            for (let y = 0; y < boardSize; y++) {
+                for (let x = 0; x < boardSize; x++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    if (boardData[y][x]) {
+                        const span = document.createElement('span');
+                        span.textContent = boardData[y][x];
+                        span.style.color = boardData[y][x] === 'X' ? '#44aaff' : '#ffaa44';
+                        cell.appendChild(span);
+                    }
+                    cell.onclick = () => handleMove(x, y);
+                    board.appendChild(cell);
+                }
+            }
+        }
+        function handleMove(x, y) {
+            if (boardData[y][x]) return;
+            boardData[y][x] = currentPlayer;
+            expandIfNeeded(x, y);
+            renderBoard();
+            if (checkWin(x, y)) {
+                score[currentPlayer]++;
+                updateScore();
+                setTimeout(() => { alert(`Người chơi ${currentPlayer} thắng!`); startGame(); }, 50);
+                return;
+            }
+            currentPlayer = currentPlayer === 'X' ? 'O' : 'X';
+            if (mode === 'ai' && currentPlayer === 'O') {
+                board.style.pointerEvents = 'none';
+                setTimeout(() => { aiMove(); board.style.pointerEvents = 'auto'; }, 100);
+            }
+        }
+        function updateScore() { scoreDisplay.textContent = `X: ${score.X} | O: ${score.O}`; }
+        function expandIfNeeded(x, y) {
+            const margin = 3;
+            if (x < margin || y < margin || x >= boardSize - margin || y >= boardSize - margin) {
+                const newSize = boardSize + 4;
+                const newBoard = Array(newSize).fill().map(() => Array(newSize).fill(''));
+                for (let i = 0; i < boardSize; i++)
+                    for (let j = 0; j < boardSize; j++)
+                        newBoard[i + 2][j + 2] = boardData[i][j];
+                boardSize = newSize;
+                boardData = newBoard;
+            }
+        }
+
+        // --- WIN CHECK (Caro logic) ---
+        function checkWin(x, y) {
+            const directions = [{ dx: 1, dy: 0 }, { dx: 0, dy: 1 }, { dx: 1, dy: 1 }, { dx: 1, dy: -1 }];
+            for (const { dx, dy } of directions) {
+                let count = 1, openEnds = 0;
+
+                // hướng dương
+                for (let i = 1; i < 5; i++) {
+                    const nx = x + i * dx, ny = y + i * dy;
+                    if (boardData[ny]?.[nx] === currentPlayer) count++;
+                    else { if (boardData[ny]?.[nx] === '') openEnds++; break; }
+                }
+                // hướng âm
+                for (let i = 1; i < 5; i++) {
+                    const nx = x - i * dx, ny = y - i * dy;
+                    if (boardData[ny]?.[nx] === currentPlayer) count++;
+                    else { if (boardData[ny]?.[nx] === '') openEnds++; break; }
+                }
+
+                if ((count >= 4 && openEnds === 2) || count >= 5) return true;
+            }
+            return false;
+        }
+
+        // --- AI ---
+        function aiMove() {
+            let move;
+            const candidateMoves = getCandidateMoves();
+            if (candidateMoves.length === 0) { handleMove(Math.floor(boardSize / 2), Math.floor(boardSize / 2)); return; }
+
+            if (difficulty === 'easy') {
+                let goodMoves = [];
+                for (const m of candidateMoves) {
+                    if (checkThreat(m.x, m.y, 'X') || checkPotentialWin(m.x, m.y, 'X')) { move = m; break; }
+                    if (hasNeighbor(m.x, m.y)) goodMoves.push(m);
+                }
+                if (!move) {
+                    if (goodMoves.length > 0) move = goodMoves[Math.floor(Math.random() * goodMoves.length)];
+                    else move = candidateMoves[Math.floor(Math.random() * candidateMoves.length)];
+                }
+            } else if (difficulty === 'medium') {
+                let bestScore = -Infinity;
+                for (const m of candidateMoves) {
+                    boardData[m.y][m.x] = 'O';
+                    if (checkWin(m.x, m.y)) { boardData[m.y][m.x] = ''; move = m; break; }
+                    boardData[m.y][m.x] = '';
+                    if (checkThreat(m.x, m.y, 'X')) move = m;
+                    const score = evaluateCell(m.x, m.y, 'O', 'X');
+                    if (score > bestScore && !move) { bestScore = score; move = m; }
+                }
+            } else {
+                let bestScore = -Infinity;
+                for (const m of candidateMoves) {
+                    boardData[m.y][m.x] = 'O';
+                    let score = minimax(1, false);
+                    boardData[m.y][m.x] = '';
+                    if (score > bestScore) { bestScore = score; move = m; }
+                }
+            }
+            if (move) handleMove(move.x, move.y);
+        }
+
+        function checkPotentialWin(x, y, player) {
+            boardData[y][x] = player;
+            const won = checkWin(x, y);
+            boardData[y][x] = '';
+            return won;
+        }
+
+        function checkThreat(x, y, player) {
+            const directions = [{ dx: 1, dy: 0 }, { dx: 0, dy: 1 }, { dx: 1, dy: 1 }, { dx: 1, dy: -1 }];
+            for (const { dx, dy } of directions) {
+                let count = 1, ends = 0;
+                for (let i = 1; i < 4; i++) {
+                    const nx = x + i * dx, ny = y + i * dy;
+                    if (boardData[ny]?.[nx] === player) count++;
+                    else { if (boardData[ny]?.[nx] === '') ends++; break; }
+                }
+                for (let i = 1; i < 4; i++) {
+                    const nx = x - i * dx, ny = y - i * dy;
+                    if (boardData[ny]?.[nx] === player) count++;
+                    else { if (boardData[ny]?.[nx] === '') ends++; break; }
+                }
+                if (count === 3 && ends === 2) return true;
+            }
+            return false;
+        }
+
+        function hasNeighbor(x, y) {
+            for (let dy = -1; dy <= 1; dy++)
+                for (let dx = -1; dx <= 1; dx++) {
+                    if (dx === 0 && dy === 0) continue;
+                    const nx = x + dx, ny = y + dy;
+                    if (boardData[ny]?.[nx] === 'X' || boardData[ny]?.[nx] === 'O') return true;
+                }
+            return false;
+        }
+
+        function getCandidateMoves() {
+            let candidates = new Set();
+            const emptyCells = [];
+            let hasPieces = false;
+            for (let y = 0; y < boardSize; y++) {
+                for (let x = 0; x < boardSize; x++) {
+                    if (boardData[y][x] === '') emptyCells.push({ x, y });
+                    else {
+                        hasPieces = true;
+                        for (let dy = -1; dy <= 1; dy++)
+                            for (let dx = -1; dx <= 1; dx++) {
+                                if (dx === 0 && dy === 0) continue;
+                                const ny = y + dy, nx = x + dx;
+                                if (ny >= 0 && ny < boardSize && nx >= 0 && nx < boardSize && boardData[ny][nx] === '')
+                                    candidates.add(`${nx},${ny}`);
+                            }
+                    }
+                }
+            }
+            if (!hasPieces && emptyCells.length > 0) return [emptyCells[Math.floor(emptyCells.length / 2)]];
+            return Array.from(candidates).map(s => ({ x: parseInt(s.split(',')[0]), y: parseInt(s.split(',')[1]) }));
+        }
+
+        function evaluateCell(x, y, aiPlayer, humanPlayer) {
+            let score = 0;
+            boardData[y][x] = aiPlayer; score += evaluateBoard();
+            boardData[y][x] = humanPlayer; score += evaluateBoard();
+            boardData[y][x] = '';
+            return score;
+        }
+
+        function evaluateBoard() {
+            let score = 0;
+            for (let y = 0; y < boardSize; y++) {
+                for (let x = 0; x < boardSize; x++) {
+                    if (x <= boardSize - 5) score += evaluateLine(x, y, 1, 0);
+                    if (y <= boardSize - 5) score += evaluateLine(x, y, 0, 1);
+                    if (x <= boardSize - 5 && y <= boardSize - 5) score += evaluateLine(x, y, 1, 1);
+                    if (x >= 4 && y <= boardSize - 5) score += evaluateLine(x, y, -1, 1);
+                }
+            }
+            return score;
+        }
+
+        function evaluateLine(x, y, dx, dy) {
+            let aiCount = 0, humanCount = 0;
+            for (let i = 0; i < 5; i++) {
+                if (boardData[y + i * dy]?.[x + i * dx] === 'O') aiCount++;
+                else if (boardData[y + i * dy]?.[x + i * dx] === 'X') humanCount++;
+            }
+            if (aiCount > 0 && humanCount > 0) return 0;
+            if (aiCount === 5) return 1000000;
+            if (humanCount === 5) return -500000;
+            if (aiCount === 4) return 10000;
+            if (humanCount === 4) return -50000;
+            if (aiCount === 3) return 100;
+            if (humanCount === 3) return -500;
+            if (aiCount === 2) return 10;
+            if (humanCount === 2) return -50;
+            if (aiCount === 1) return 1;
+            if (humanCount === 1) return -5;
+            return 0;
+        }
+
+        function minimax(depth, isMaximizing) {
+            if (depth === 0) return evaluateBoard();
+            const candidateMoves = getCandidateMoves();
+            if (isMaximizing) {
+                let bestScore = -Infinity;
+                for (const m of candidateMoves) {
+                    boardData[m.y][m.x] = 'O';
+                    let score = minimax(depth - 1, false);
+                    boardData[m.y][m.x] = '';
+                    bestScore = Math.max(bestScore, score);
+                }
+                return bestScore;
+            } else {
+                let bestScore = Infinity;
+                for (const m of candidateMoves) {
+                    boardData[m.y][m.x] = 'X';
+                    let score = minimax(depth - 1, true);
+                    boardData[m.y][m.x] = '';
+                    bestScore = Math.min(bestScore, score);
+                }
+                return bestScore;
+            }
+        }
+    </script>
+</body>
+
+</html>

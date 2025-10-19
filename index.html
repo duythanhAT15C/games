@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Game Hub</title>
+    <style>
+        body {
+            margin: 0;
+            font-family: 'Segoe UI', sans-serif;
+            background: #1e1e2f;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            color: #fff;
+        }
+
+        h1 {
+            margin-bottom: 40px;
+            text-align: center;
+        }
+
+        .game-container {
+            display: flex;
+            gap: 40px;
+        }
+
+        .game-card {
+            width: 180px;
+            height: 180px;
+            background: #2c2c3e;
+            border-radius: 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .game-card:hover {
+            transform: scale(1.08);
+            box-shadow: 0 0 20px rgba(255, 255, 255, 0.3);
+        }
+
+        .game-icon {
+            font-size: 50px;
+            margin-bottom: 15px;
+        }
+
+        .game-name {
+            font-size: 18px;
+            text-align: center;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>Chọn game muốn chơi</h1>
+    <div class="game-container">
+        <div class="game-card" onclick="openGame('pokemon.html')">
+            <div class="game-icon">🎮</div>
+            <div class="game-name">Pokemon Nối Hình</div>
+        </div>
+        <div class="game-card" onclick="openGame('xo.html')">
+            <div class="game-icon">❌⭕</div>
+            <div class="game-name">XO Infinity</div>
+        </div>
+        <div class="game-card" onclick="openGame('chess.html')">
+            <div class="game-icon">♟️</div>
+            <div class="game-name">Chess vs Smart AI</div>
+        </div>
+        <div class="game-card" onclick="openGame('angrybird.html')">
+            <div class="game-icon">🐦💥</div>
+            <div class="game-name">Angry Birds</div>
+        </div>
+    </div>
+
+    <script>
+        function openGame(file) {
+            window.location.href = file; // mở file HTML tương ứng
+        }
+    </script>
+</body>
+
+</html>

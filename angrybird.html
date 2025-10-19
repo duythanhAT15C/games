@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Geometry Dash Mini</title>
+    <style>
+        body {
+            margin: 0;
+            background: #1e1e2f;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            font-family: 'Segoe UI', sans-serif;
+            overflow: hidden;
+            color: #fff;
+        }
+
+        canvas {
+            background: #222;
+            border: 2px solid #fff;
+        }
+
+        #score {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            font-size: 24px;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="score">Score: 0</div>
+    <canvas id="game" width="800" height="400"></canvas>
+    <script>
+        const canvas = document.getElementById('game');
+        const ctx = canvas.getContext('2d');
+
+        let player = { x: 50, y: 300, size: 30, dy: 0, jumpForce: -10, grounded: false };
+        let gravity = 0.5;
+        let obstacles = [];
+        let speed = 5;
+        let score = 0;
+        let gameOver = false;
+
+        function spawnObstacle() {
+            // tạo 2-3 cột liên tiếp
+            let count = Math.floor(Math.random() * 2) + 2; // 2 hoặc 3 cột
+            let spacing = 50; // khoảng cách giữa các cột
+            let baseX = canvas.width;
+            for (let i = 0; i < count; i++) {
+                let height = Math.random() * 50 + 30;
+                obstacles.push({ x: baseX + i * spacing, y: canvas.height - height, w: 20, h: height });
+            }
+        }
+        setInterval(() => { if (!gameOver) spawnObstacle(); }, 2000);
+
+
+        function resetGame() {
+            player.y = 300;
+            player.dy = 0;
+            obstacles = [];
+            score = 0;
+            speed = 5;
+            gameOver = false;
+            document.getElementById('score').textContent = "Score: " + score;
+        }
+
+        document.addEventListener('keydown', e => { if (e.code === 'Space') jump(); });
+        canvas.addEventListener('mousedown', jump);
+
+        function jump() {
+            if (player.grounded && !gameOver) {
+                player.dy = player.jumpForce;
+                player.grounded = false;
+            }
+        }
+
+        function update() {
+            if (gameOver) {
+                ctx.fillStyle = 'rgba(0,0,0,0.5)';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = '#fff';
+                ctx.font = '36px Segoe UI';
+                ctx.fillText('Game Over', canvas.width / 2 - 90, canvas.height / 2);
+                ctx.font = '24px Segoe UI';
+                ctx.fillText('Click or Press Space to Restart', canvas.width / 2 - 160, canvas.height / 2 + 40);
+                return;
+            }
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Player
+            player.dy += gravity;
+            player.y += player.dy;
+            if (player.y + player.size > canvas.height) {
+                player.y = canvas.height - player.size;
+                player.dy = 0;
+                player.grounded = true;
+            }
+            ctx.fillStyle = '#00fffa';
+            ctx.fillRect(player.x, player.y, player.size, player.size);
+
+            // Obstacles
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+                let obs = obstacles[i];
+                obs.x -= speed;
+                ctx.fillStyle = '#ff5555';
+                ctx.fillRect(obs.x, obs.y, obs.w, obs.h);
+
+                // Collision
+                if (player.x < obs.x + obs.w &&
+                    player.x + player.size > obs.x &&
+                    player.y < obs.y + obs.h &&
+                    player.y + player.size > obs.y) {
+                    gameOver = true;
+                }
+
+                // Remove offscreen
+                if (obs.x + obs.w < 0) {
+                    obstacles.splice(i, 1);
+                    score += 1;
+                    document.getElementById('score').textContent = "Score: " + score;
+                    speed += 0.1; // tăng tốc dần
+                }
+            }
+
+            requestAnimationFrame(update);
+        }
+
+        // Restart game
+        canvas.addEventListener('mousedown', () => { if (gameOver) resetGame(); });
+        document.addEventListener('keydown', e => { if (e.code === 'Space' && gameOver) resetGame(); });
+
+        update();
+    </script>
+</body>
+
+</html>

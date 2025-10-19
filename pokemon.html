@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Pokémon Connect</title>
+    <style>
+        body {
+            margin: 0;
+            font-family: sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            height: 100vh;
+            background: linear-gradient(135deg, #1e1e2f, #2e2e3e);
+            color: white;
+            padding-top: 20px;
+        }
+
+        #game {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        #controls {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+
+        #score {
+            font-size: 18px;
+        }
+
+        #level {
+            font-size: 18px;
+            margin-right: 10px;
+        }
+
+        #timer-bar {
+            width: 400px;
+            height: 20px;
+            background: #555;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        #timer-fill {
+            height: 100%;
+            background: #44aa44;
+            width: 100%;
+            transition: width 0.1s linear;
+        }
+
+        #board {
+            display: grid;
+            gap: 4px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .cell {
+            width: 60px;
+            height: 60px;
+            background: #2e2e3e;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            border-radius: 6px;
+            overflow: hidden;
+            box-sizing: border-box;
+            transition: 0.2s;
+        }
+
+        .cell.selected {
+            border: 3px solid #ffcc00;
+        }
+
+        .cell.empty {
+            background: transparent;
+            cursor: default;
+        }
+
+        .cell img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        button {
+            padding: 6px 12px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            color: white;
+        }
+
+        #resetBtn {
+            background: #44aa44;
+        }
+
+        #hintBtn {
+            background: #ff9900;
+        }
+
+        #shuffleBtn {
+            background: #cc4444;
+        }
+
+        #resetBtn:hover {
+            background: #66cc66;
+        }
+
+        #hintBtn:hover {
+            background: #ffaa33;
+        }
+
+        #shuffleBtn:hover {
+            background: #ee6666;
+        }
+
+        .line {
+            position: absolute;
+            background: #ffcc00;
+            z-index: 5;
+            pointer-events: none;
+            transition: all 0.3s ease;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="game">
+        <div id="controls">
+            <div id="level">Level: 1</div>
+            <div id="score">Score: 0</div>
+            <div id="timer-bar">
+                <div id="timer-fill"></div>
+            </div>
+            <button id="hintBtn">Hint</button>
+            <button id="shuffleBtn">Shuffle</button>
+            <button id="resetBtn">Reset</button>
+        </div>
+        <div id="board"></div>
+    </div>
+
+    <script>
+        let level = 1;
+        let rows = 8, cols = 8;
+        let board = [], firstSelection = null, score = 0;
+        let totalTime = 180, timeLeft = totalTime, timerInterval = null;
+
+        const boardEl = document.getElementById('board');
+        const scoreEl = document.getElementById('score');
+        const levelEl = document.getElementById('level');
+        const timerFill = document.getElementById('timer-fill');
+
+        const images = [
+            'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/1.png',
+            'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/4.png',
+            'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/7.png',
+            'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/25.png',
+            'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/39.png',
+            'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/52.png',
+            'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/133.png',
+            'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/150.png',
+            'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/151.png',
+            'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/152.png',
+        ];
+
+        function shuffle(array) { for (let i = array.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));[array[i], array[j]] = [array[j], array[i]]; } }
+
+        function initBoard(nextLevel = false) {
+            if (nextLevel) {
+                level++;
+                levelEl.textContent = 'Level: ' + level;
+            }
+
+            // tăng rows, cols theo level
+            rows = 8 + level - 1;
+            cols = 8 + level - 1;
+
+            // đảm bảo tổng số ô là chẵn
+            if ((rows * cols) % 2 !== 0) cols++;
+
+            const totalTiles = rows * cols;
+            let tileImages = [];
+            for (let i = 0; i < totalTiles / 2; i++) {
+                tileImages.push(images[i % images.length]);
+                tileImages.push(images[i % images.length]);
+            }
+            shuffle(tileImages);
+
+            // tạo board + border 1 ô
+            board = Array.from({ length: rows + 2 }, () => Array(cols + 2).fill(null));
+            for (let y = 1; y <= rows; y++) {
+                for (let x = 1; x <= cols; x++) {
+                    board[y][x] = tileImages[(y - 1) * cols + (x - 1)];
+                }
+            }
+
+            firstSelection = null;
+            timeLeft = totalTime; updateTimer();
+            clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                timeLeft -= 0.1;
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    if (confirm("Hết giờ! Chơi lại?")) resetGame();
+                }
+                updateTimer();
+            }, 100);
+
+            renderBoard();
+        }
+
+        function renderBoard() {
+            boardEl.innerHTML = '';
+            boardEl.style.gridTemplateColumns = `repeat(${cols},60px)`;
+            for (let y = 1; y <= rows; y++) {
+                for (let x = 1; x <= cols; x++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    cell.dataset.x = x;
+                    cell.dataset.y = y;
+                    if (board[y][x]) {
+                        const img = document.createElement('img');
+                        img.src = board[y][x];
+                        cell.appendChild(img);
+                    } else cell.classList.add('empty');
+                    if (firstSelection && firstSelection.x === x && firstSelection.y === y) cell.classList.add('selected');
+                    cell.onclick = () => { if (!cell.classList.contains('empty')) selectCell(x, y); };
+                    boardEl.appendChild(cell);
+                }
+            }
+        }
+
+        function updateScore() { scoreEl.textContent = 'Score: ' + score; }
+        function updateTimer() { timerFill.style.width = (timeLeft / totalTime * 100) + '%'; }
+
+        function canConnectBFS(a, b) {
+            const maxY = rows + 2, maxX = cols + 2;
+            const queue = [{ x: a.x, y: a.y, dir: -1, bends: 0, path: [a] }];
+            const visited = Array.from({ length: maxY }, () => Array(maxX).fill(Infinity));
+            const dirs = [{ dx: 0, dy: -1 }, { dx: 1, dy: 0 }, { dx: 0, dy: 1 }, { dx: -1, dy: 0 }];
+            while (queue.length) {
+                const { x, y, dir, bends, path } = queue.shift();
+                if (bends > 2) continue;
+                if (x === b.x && y === b.y) return path;
+                for (let i = 0; i < 4; i++) {
+                    const nx = x + dirs[i].dx, ny = y + dirs[i].dy;
+                    const newBends = (dir === -1 || dir === i) ? bends : bends + 1;
+                    if (nx < 0 || nx >= maxX || ny < 0 || ny >= maxY) continue;
+                    if (board[ny][nx] && !(nx === b.x && ny === b.y)) continue;
+                    if (visited[ny][nx] <= newBends) continue;
+                    visited[ny][nx] = newBends;
+                    queue.push({ x: nx, y: ny, dir: i, bends: newBends, path: [...path, { x: nx, y: ny }] });
+                }
+            }
+            return false;
+        }
+
+        function selectCell(x, y) {
+            if (!board[y][x]) return;
+            if (!firstSelection) { firstSelection = { x, y }; renderBoard(); return; }
+            if (firstSelection.x === x && firstSelection.y === y) return;
+            if (board[firstSelection.y][firstSelection.x] === board[y][x]) {
+                const path = canConnectBFS(firstSelection, { x, y });
+                if (path) {
+                    drawLines(path);
+                    setTimeout(() => {
+                        board[firstSelection.y][firstSelection.x] = null;
+                        board[y][x] = null;
+                        firstSelection = null;
+                        renderBoard();
+                        score++;
+                        updateScore();
+                        if (checkWin()) initBoard(true); // thắng -> màn mới
+                    }, 700);
+                    return;
+                }
+            }
+            firstSelection = { x, y };
+            renderBoard();
+        }
+
+        function checkWin() {
+            for (let y = 1; y <= rows; y++) for (let x = 1; x <= cols; x++) if (board[y][x]) return false;
+            return true;
+        }
+
+        function drawLines(points) {
+            for (let i = 0; i < points.length - 1; i++) {
+                const p1 = points[i], p2 = points[i + 1];
+                const line = document.createElement('div');
+                line.className = 'line';
+                const startX = (p1.x - 1) * 64 + 32, startY = (p1.y - 1) * 64 + 32;
+                const dx = (p2.x - p1.x) * 64, dy = (p2.y - p1.y) * 64;
+                const length = Math.sqrt(dx * dx + dy * dy);
+                line.style.width = length + 'px';
+                line.style.height = '4px';
+                line.style.left = startX + 'px';
+                line.style.top = startY + 'px';
+                line.style.transformOrigin = '0 0';
+                const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+                line.style.transform = `rotate(${angle}deg)`;
+                boardEl.appendChild(line);
+                setTimeout(() => line.remove(), 700);
+            }
+        }
+
+        function showHint() {
+            for (let y1 = 1; y1 <= rows; y1++) {
+                for (let x1 = 1; x1 <= cols; x1++) {
+                    if (!board[y1][x1]) continue;
+                    for (let y2 = 1; y2 <= rows; y2++) {
+                        for (let x2 = 1; x2 <= cols; x2++) {
+                            if ((x1 === x2 && y1 === y2) || !board[y2][x2]) continue;
+                            if (board[y1][x1] === board[y2][x2] && canConnectBFS({ x: x1, y: y1 }, { x: x2, y: y2 })) {
+                                firstSelection = { x: x1, y: y1 };
+                                renderBoard();
+                                setTimeout(() => { firstSelection = null; renderBoard(); }, 500);
+                                return;
+                            }
+                        }
+                    }
+                }
+            }
+            alert("Không còn cặp nào có thể nối!");
+        }
+
+        function shuffleBoard() {
+            let tiles = [];
+            for (let y = 1; y <= rows; y++) for (let x = 1; x <= cols; x++) if (board[y][x]) tiles.push(board[y][x]);
+            shuffle(tiles);
+            for (let y = 1; y <= rows; y++) for (let x = 1; x <= cols; x++) board[y][x] = tiles.length ? tiles.shift() : null;
+            renderBoard();
+        }
+
+        function resetGame() { level = 1; score = 0; updateScore(); levelEl.textContent = 'Level: 1'; initBoard(); }
+
+        document.getElementById('resetBtn').onclick = () => resetGame();
+        document.getElementById('hintBtn').onclick = showHint;
+        document.getElementById('shuffleBtn').onclick = shuffleBoard;
+
+        initBoard();
+    </script>
+</body>
+
+</html>
